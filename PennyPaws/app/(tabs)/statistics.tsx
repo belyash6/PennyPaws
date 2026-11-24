@@ -1,48 +1,60 @@
 import { StyleSheet, Text, View } from 'react-native';
+import Svg, { Circle, G } from 'react-native-svg';
+import { ExampleNote, Month, Screen } from '@/components/penny/UI';
+import { money, preview } from '@/components/penny/preview';
+import { palette, ui } from '@/constants/design';
 
+// Visual fixture only: statistics calculations and budget editing are not implemented.
 export default function StatisticsScreen() {
-  return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Statystyki</Text>
-
-      <View style={styles.card}>
-        <Text style={styles.message}>
-          Podsumowanie miesięczne
-        </Text>
-
-        <Text style={styles.description}>
-          Tutaj pojawią się wykres wydatków,
-          podział na kategorie i miesięczny budżet.
-        </Text>
+  const circumference = 2 * Math.PI * 58;
+  return <Screen>
+    <Text style={ui.title}>Statystyki</Text>
+    <View style={[ui.divider, styles.month]}><Month label={preview.month} /></View>
+    <ExampleNote />
+    {[
+      { label: 'Przychody', value: money(preview.income), positive: true },
+      { label: 'Wydatki', value: money(preview.expenses), positive: false },
+      { label: 'Saldo miesiąca', value: '+' + money(preview.balance), positive: true },
+    ].map(row => <View key={row.label} style={[ui.row, ui.divider, styles.summary]}>
+      <Text style={ui.body}>{row.label}</Text>
+      <Text style={[styles.value, ui.money, row.positive && { color: palette.income }]}>{row.value}</Text>
+    </View>)}
+    <View style={styles.chartSection}>
+      <View accessible accessibilityLabel="Przykładowe wydatki: Jedzenie 50%, Transport 20%, Rozrywka 20%, Inne 10%">
+        <Svg width={154} height={154} viewBox="0 0 154 154">
+          <G transform="rotate(-90 77 77)">
+          {preview.categories.map((category, index) => {
+            const start = preview.categories.slice(0, index).reduce((sum, item) => sum + item.fraction, 0) * circumference;
+            return <Circle key={category.name} cx={77} cy={77} r={58} fill="none" stroke={category.color} strokeWidth={36}
+              strokeDasharray={[category.fraction * circumference, circumference]} strokeDashoffset={-start} />;
+          })}
+          </G>
+        </Svg>
+      </View>
+      <View style={styles.legend}>
+        {preview.categories.map(category => <View key={category.name} style={styles.legendRow}>
+          <View style={[styles.dot, { backgroundColor: category.color }]} />
+          <Text style={styles.category}>{category.name}</Text>
+          <Text style={[ui.muted, ui.money]}>{money(category.amount, 0)}</Text>
+        </View>)}
       </View>
     </View>
-  );
+    <View style={[ui.row, styles.budget]}>
+      <View><Text style={ui.body}>Limit miesięczny</Text><Text style={[styles.limit, ui.money]}>{money(preview.limit, 0)}</Text></View>
+      <Text style={styles.change} accessibilityLabel="Zmień limit — wkrótce">Zmień</Text>
+    </View>
+  </Screen>;
 }
-
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    padding: 20,
-    backgroundColor: '#F5F7F6',
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    marginBottom: 24,
-    color: '#222222',
-  },
-  card: {
-    backgroundColor: '#FFFFFF',
-    padding: 20,
-    borderRadius: 16,
-  },
-  message: {
-    fontSize: 17,
-    fontWeight: '600',
-    marginBottom: 12,
-  },
-  description: {
-    color: '#777777',
-    lineHeight: 22,
-  },
+  month: { marginTop: 8, marginBottom: 10 },
+  summary: { paddingVertical: 18, flexWrap: 'wrap' },
+  value: { fontSize: 18, fontWeight: '700', color: palette.text },
+  chartSection: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 22, paddingVertical: 42 },
+  legend: { flexGrow: 1, minWidth: 160, gap: 12 },
+  legendRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  dot: { width: 13, height: 13, borderRadius: 5 },
+  category: { flex: 1, color: palette.text, fontSize: 14, fontWeight: '600' },
+  budget: { borderTopWidth: 1, borderTopColor: palette.line, paddingTop: 24 },
+  limit: { fontSize: 22, color: palette.text, fontWeight: '700', marginTop: 3 },
+  change: { color: palette.primary, fontSize: 16, fontWeight: '600', paddingVertical: 14 },
 });

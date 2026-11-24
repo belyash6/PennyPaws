@@ -1,133 +1,42 @@
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useTransactions } from '../../context/TransactionsContext';
-
-function formatMoney(amount: number) {
-  return `${amount.toFixed(2).replace('.', ',')} zł`;
-}
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { Button, ExampleNote, IconButton, Month, Screen, TransactionRow } from '@/components/penny/UI';
+import { money, preview, useTransactionPresentation } from '@/components/penny/preview';
+import { palette, ui } from '@/constants/design';
 
 export default function HomeScreen() {
-  const { transactions } = useTransactions();
-
-  const currentMonth = new Date().toISOString().slice(0, 7);
-
-  const monthlyTransactions = transactions.filter((transaction) =>
-    transaction.date.startsWith(currentMonth)
-  );
-
-  const income = monthlyTransactions
-    .filter((transaction) => transaction.type === 'income')
-    .reduce((sum, transaction) => sum + transaction.amount, 0);
-
-  const expenses = monthlyTransactions
-    .filter((transaction) => transaction.type === 'expense')
-    .reduce((sum, transaction) => sum + transaction.amount, 0);
-
-  const balance = income - expenses;
-
-  const recentTransactions = [...transactions]
-    .sort((a, b) => b.date.localeCompare(a.date))
-    .slice(0, 5);
-
-  return (
-    <ScrollView style={styles.container}>
-      <Text style={styles.title}>PennyPaws</Text>
-      <Text style={styles.subtitle}>Twoje finanse w jednym miejscu</Text>
-
-      <View style={styles.balanceCard}>
-        <Text style={styles.label}>Saldo w tym miesiącu</Text>
-        <Text style={styles.balance}>{formatMoney(balance)}</Text>
-
-        <View style={styles.row}>
-          <View>
-            <Text style={styles.label}>Przychody</Text>
-            <Text style={styles.income}>+{formatMoney(income)}</Text>
-          </View>
-
-          <View>
-            <Text style={styles.label}>Wydatki</Text>
-            <Text style={styles.expense}>-{formatMoney(expenses)}</Text>
-          </View>
-        </View>
-      </View>
-
-      <Text style={styles.sectionTitle}>Ostatnie transakcje</Text>
-
-      {recentTransactions.length === 0 ? (
-        <View style={styles.card}>
-          <Text style={styles.muted}>
-            Nie masz jeszcze transakcji. Dodaj pierwszą w zakładce „Dodaj”.
-          </Text>
-        </View>
-      ) : (
-        recentTransactions.map((transaction) => (
-          <View key={transaction.id} style={styles.card}>
-            <View style={styles.transactionRow}>
-              <View style={styles.transactionDetails}>
-                <Text style={styles.category}>{transaction.category}</Text>
-                <Text style={styles.muted}>{transaction.date}</Text>
-              </View>
-
-              <Text
-                style={
-                  transaction.type === 'income'
-                    ? styles.income
-                    : styles.expense
-                }
-              >
-                {transaction.type === 'income' ? '+' : '-'}
-                {formatMoney(transaction.amount)}
-              </Text>
-            </View>
-          </View>
-        ))
-      )}
-    </ScrollView>
-  );
+  const { items, month } = useTransactionPresentation();
+  const recent = items.slice(0, 3);
+  return <Screen>
+    <View style={ui.row}><Text style={ui.title}>PennyPaws</Text><IconButton name="settings-outline" label="Ustawienia — wkrótce" /></View>
+    <View style={ui.divider}><Month label={month} /></View>
+    <View style={styles.budget}>
+      <Text style={ui.heading}>Zostało w budżecie</Text>
+      <Text style={[styles.balance, ui.money]}>{money(preview.remaining)}</Text>
+      <Text style={styles.limit}>z limitu {money(preview.limit, 0)}</Text>
+      <ExampleNote text="Przykładowy budżet" />
+    </View>
+    <View style={styles.pennyRow}>
+      <Image source={require('../../assets/images/penny.png')} style={styles.penny} resizeMode="contain" accessible={false} />
+      <Text style={styles.message}>Masz jeszcze 560 zł. Wydawaj z głową!</Text>
+    </View>
+    <Button label="Dodaj transakcję" icon="add" onPress={() => router.push('/add-transaction')} />
+    <View style={[ui.row, styles.section]}>
+      <Text style={ui.heading}>Ostatnie</Text>
+      <Pressable accessibilityRole="link" onPress={() => router.push('/transactions')} style={styles.all}><Text style={styles.link}>Wszystkie</Text></Pressable>
+    </View>
+    {recent.map(item => <TransactionRow key={item.id} item={item} date />)}
+    {recent.length === 0 && <Text style={ui.muted}>Nie masz jeszcze transakcji. Dodaj pierwszą powyżej.</Text>}
+  </Screen>;
 }
-
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F5F7F6', padding: 20 },
-  title: {
-    fontSize: 30,
-    fontWeight: 'bold',
-    color: '#222222',
-    marginTop: 8,
-  },
-  subtitle: { color: '#777777', marginTop: 6, marginBottom: 24 },
-  balanceCard: {
-    backgroundColor: '#FFFFFF',
-    padding: 20,
-    borderRadius: 16,
-    marginBottom: 28,
-  },
-  label: { color: '#777777', marginBottom: 8 },
-  balance: {
-    fontSize: 30,
-    fontWeight: 'bold',
-    color: '#16865C',
-    marginBottom: 24,
-  },
-  row: { flexDirection: 'row', justifyContent: 'space-between' },
-  income: { color: '#16865C', fontWeight: 'bold' },
-  expense: { color: '#D64545', fontWeight: 'bold' },
-  sectionTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#222222',
-    marginBottom: 12,
-  },
-  card: {
-    backgroundColor: '#FFFFFF',
-    padding: 16,
-    borderRadius: 12,
-    marginBottom: 10,
-  },
-  muted: { color: '#777777' },
-  transactionRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  transactionDetails: { flex: 1, marginRight: 8 },
-  category: { fontSize: 16, fontWeight: '600', marginBottom: 4 },
+  budget: { marginTop: 24 },
+  balance: { color: palette.text, fontSize: 46, fontWeight: '800', letterSpacing: -1.8, marginTop: 6, flexShrink: 1 },
+  limit: { color: palette.secondary, fontSize: 16, marginTop: 2, marginBottom: 6 },
+  pennyRow: { flexDirection: 'row', alignItems: 'center', gap: 20, marginVertical: 16 },
+  penny: { width: 100, height: 100 },
+  message: { flex: 1, color: palette.text, fontSize: 16, lineHeight: 23, borderLeftWidth: 1, borderLeftColor: palette.line, paddingLeft: 20 },
+  section: { marginTop: 12 },
+  all: { minHeight: 48, justifyContent: 'center' },
+  link: { color: palette.primary, fontWeight: '600', fontSize: 16 },
 });

@@ -1,132 +1,66 @@
-import {
-  Alert,
-  FlatList,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-import { Transaction, useTransactions } from '../../context/TransactionsContext';
-
-function formatMoney(amount: number) {
-  return `${amount.toFixed(2).replace('.', ',')} zł`;
-}
+import { useState } from 'react';
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AddButton, Button, Icon, IconButton, Month, Screen, TransactionRow } from '@/components/penny/UI';
+import { dateLabel, money, useTransactionPresentation } from '@/components/penny/preview';
+import { Transaction, useTransactions } from '@/context/TransactionsContext';
+import { palette, ui } from '@/constants/design';
 
 export default function TransactionsScreen() {
-  const { transactions, deleteTransaction } = useTransactions();
-
-  function confirmDelete(transaction: Transaction) {
-    Alert.alert(
-      'Usunąć transakcję?',
-      `${transaction.category} — ${formatMoney(transaction.amount)}`,
-      [
-        { text: 'Anuluj', style: 'cancel' },
-        {
-          text: 'Usuń',
-          style: 'destructive',
-          onPress: () => deleteTransaction(transaction.id),
-        },
-      ]
-    );
-  }
-
-  const sortedTransactions = [...transactions].sort((a, b) =>
-    b.date.localeCompare(a.date)
-  );
-
-  return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Transakcje</Text>
-
-      {sortedTransactions.length === 0 ? (
-        <View style={styles.emptyCard}>
-          <Text style={styles.emptyTitle}>Brak transakcji</Text>
-          <Text style={styles.muted}>
-            Przejdź do zakładki „Dodaj” i zapisz swoją pierwszą transakcję.
-          </Text>
+  const { items, month } = useTransactionPresentation();
+  const { deleteTransaction } = useTransactions();
+  const [selected, setSelected] = useState<Transaction | null>(null);
+  const groups = items.reduce<Record<string, Transaction[]>>((result, item) => {
+    (result[item.date] ??= []).push(item);
+    return result;
+  }, {});
+  return <>
+    <Screen contentStyle={{ paddingBottom: 20 }}>
+      <Text style={ui.title}>Transakcje</Text>
+      <View style={styles.search} accessibilityLabel="Szukaj transakcji — wkrótce">
+        <Icon name="search-outline" size={22} /><Text style={ui.muted}>Szukaj transakcji</Text>
+      </View>
+      <View style={[ui.row, ui.divider, styles.toolbar]}>
+        <Month label={month} />
+        <View style={styles.filter} accessibilityLabel="Filtry — wkrótce"><Icon name="filter-outline" size={21} /><Text style={ui.body}>Filtry</Text></View>
+      </View>
+      {Object.entries(groups).map(([date, transactions]) => <View key={date} style={styles.group}>
+        <Text style={styles.date}>{dateLabel(date)}</Text>
+        {transactions.map(item => <View key={item.id}>
+          <TransactionRow item={item} onPress={() => setSelected(item)} />
+          <Pressable accessibilityRole="button" accessibilityLabel={'Usuń: ' + (item.description || item.category)}
+            onPress={() => setSelected(item)} style={{ alignSelf: 'flex-end', minHeight: 48, minWidth: 64, justifyContent: 'center', alignItems: 'center' }}>
+            <Text style={{ color: palette.primary, fontWeight: '600' }}>Usuń</Text>
+          </Pressable>
+        </View>)}
+      </View>)}
+      {items.length === 0 && <View style={{ paddingVertical: 32 }}>
+        <Text style={ui.heading}>Brak transakcji</Text>
+        <Text style={ui.muted}>Dodaj pierwszą transakcję przyciskiem +.</Text>
+      </View>}
+      <View style={{ flex: 1, minHeight: 28 }} />
+      <AddButton />
+    </Screen>
+    <Modal visible={!!selected} transparent animationType="fade" onRequestClose={() => setSelected(null)}>
+      <View style={styles.scrim}>
+        <View style={styles.dialog} accessibilityViewIsModal>
+          <View style={ui.row}><Text style={ui.heading}>Usunąć transakcję?</Text><IconButton name="close" label="Zamknij" onPress={() => setSelected(null)} /></View>
+          <Text style={ui.body}>{selected?.description || selected?.category}</Text>
+          <Text style={[ui.muted, styles.detail]}>{selected?.date} · {money(selected?.amount ?? 0)}</Text>
+          <Button label="Usuń transakcję" onPress={() => { if (selected) deleteTransaction(selected.id); setSelected(null); }} />
+          <Pressable style={styles.cancel} accessibilityRole="button" onPress={() => setSelected(null)}><Text style={ui.body}>Zachowaj</Text></Pressable>
         </View>
-      ) : (
-        <FlatList
-          data={sortedTransactions}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.list}
-          renderItem={({ item }) => (
-            <View style={styles.card}>
-              <View style={styles.details}>
-                <Text style={styles.category}>{item.category}</Text>
-                <Text style={styles.muted}>{item.date}</Text>
-                {item.description ? (
-                  <Text style={styles.description}>{item.description}</Text>
-                ) : null}
-              </View>
-
-              <View style={styles.rightSide}>
-                <Text
-                  style={[
-                    styles.amount,
-                    item.type === 'income' ? styles.income : styles.expense,
-                  ]}
-                >
-                  {item.type === 'income' ? '+' : '-'}
-                  {formatMoney(item.amount)}
-                </Text>
-
-                <Pressable
-                  onPress={() => confirmDelete(item)}
-                  style={styles.deleteButton}
-                  accessibilityRole="button"
-                  accessibilityLabel="Usuń transakcję"
-                >
-                  <Text style={styles.deleteText}>Usuń</Text>
-                </Pressable>
-              </View>
-            </View>
-          )}
-        />
-      )}
-    </View>
-  );
+      </View>
+    </Modal>
+  </>;
 }
-
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F5F7F6', padding: 20 },
-  title: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    marginBottom: 20,
-    color: '#222222',
-  },
-  list: { paddingBottom: 30 },
-  emptyCard: { backgroundColor: '#FFFFFF', padding: 20, borderRadius: 16 },
-  emptyTitle: { fontSize: 18, fontWeight: 'bold', marginBottom: 8 },
-  muted: { color: '#777777', lineHeight: 21 },
-  card: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    padding: 16,
-    borderRadius: 14,
-    marginBottom: 12,
-  },
-  details: { flex: 1, paddingRight: 8 },
-  category: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#222222',
-    marginBottom: 4,
-  },
-  description: { color: '#555555', marginTop: 6 },
-  rightSide: { alignItems: 'flex-end' },
-  amount: { fontSize: 15, fontWeight: 'bold' },
-  income: { color: '#16865C' },
-  expense: { color: '#D64545' },
-  deleteButton: {
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    marginTop: 8,
-    backgroundColor: '#FCE8E8',
-    borderRadius: 8,
-  },
-  deleteText: { color: '#B42323', fontWeight: '600' },
+  search: { backgroundColor: palette.subtle, borderRadius: 24, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, marginTop: 26, marginBottom: 10 },
+  toolbar: { marginBottom: 14, flexWrap: 'wrap', gap: 4, paddingBottom: 8 },
+  filter: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  group: { marginTop: 16 },
+  date: { fontSize: 14, fontWeight: '500', color: palette.secondary, marginBottom: 4 },
+  scrim: { flex: 1, backgroundColor: '#32142D55', alignItems: 'center', justifyContent: 'center', padding: 24 },
+  dialog: { backgroundColor: palette.background, borderRadius: 20, padding: 24, width: '100%', maxWidth: 420 },
+  detail: { marginTop: 8, marginBottom: 24 },
+  cancel: { minHeight: 48, marginTop: 12, alignItems: 'center', justifyContent: 'center' },
 });
