@@ -47,7 +47,7 @@ export function Budget({ month, spent }: { month: string; spent: number }) {
       </Pressable>}
     </View>
     {limit !== undefined && <>
-      <Text style={[ui.money, styles.amount]}>{money(Math.abs(limit - spent) / 100)}</Text>
+      <Text style={[ui.money, styles.amount]}>{money((limit - spent) / 100)}</Text>
       <Text style={ui.body} accessibilityLiveRegion="polite">{spent > limit ? 'Ponad limit' : 'Pozostało w budżecie'}</Text>
       <Text style={ui.muted}>Wydano {money(spent / 100)} z {money(limit / 100)} ({(spent * 100 / limit).toLocaleString('pl-PL', { maximumFractionDigits: 1 })}%)</Text>
     </>}

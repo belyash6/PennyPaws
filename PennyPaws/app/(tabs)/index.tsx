@@ -4,11 +4,23 @@ import { Budget, monthKey } from '@/components/penny/Budget';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Button, IconButton, Screen, TransactionRow } from '@/components/penny/UI';
-import { useTransactionPresentation } from '@/components/penny/preview';
+import { useTransactions } from '@/context/TransactionsContext';
+import { money, useTransactionPresentation } from '@/components/penny/preview';
 import { palette, ui } from '@/constants/design';
+
+function pennyMessage(spent: number, limit: number | undefined) {
+  if (limit === undefined) return 'Ustaw limit na ten miesiąc, a pomogę Ci pilnować wydatków.';
+  if (spent === 0) return 'W tym miesiącu nie masz jeszcze wydatków. Cały budżet jest do dyspozycji.';
+  const remaining = limit - spent;
+  if (remaining < 0) return 'Wydatki przekroczyły limit o ' + money(-remaining / 100) + '. Zerknij na ostatnie zakupy.';
+  if (remaining === 0) return 'Cały budżet został wykorzystany. Kolejny wydatek przekroczy limit.';
+  if (spent / limit >= 0.8) return 'Zbliżasz się do limitu. Na kolejne wydatki zostało ' + money(remaining / 100) + '.';
+  return 'Mieścisz się w budżecie. Do wykorzystania masz jeszcze ' + money(remaining / 100) + '.';
+}
 
 export default function HomeScreen() {
   const { items } = useTransactionPresentation();
+  const { budgets } = useTransactions();
   const current = monthKey(new Date());
   const [month, setMonth] = useState(current);
   const budgetMonth = month || current;
@@ -25,7 +37,7 @@ export default function HomeScreen() {
     <Budget key={budgetMonth} month={budgetMonth} spent={spent} />
     <View style={styles.pennyRow}>
       <Image source={require('../../assets/images/penny.png')} style={styles.penny} resizeMode="contain" accessible={false} />
-      <Text style={styles.message}>Zapisuj wydatki, żeby śledzić swój budżet.</Text>
+      <Text style={styles.message} accessibilityLiveRegion="polite">{pennyMessage(spent, budgets[budgetMonth])}</Text>
     </View>
     <Button label="Dodaj transakcję" icon="add" onPress={() => router.push('/add-transaction')} />
     <View style={[ui.row, styles.section]}>
