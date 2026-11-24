@@ -9,6 +9,26 @@ export default function TransactionsScreen() {
   const { items, month } = useTransactionPresentation();
   const { deleteTransaction } = useTransactions();
   const [selected, setSelected] = useState<Transaction | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
+  function closeDialog() {
+    if (deleting) return;
+    setDeleteError('');
+    setSelected(null);
+  }
+  async function confirmDelete() {
+    if (!selected || deleting) return;
+    setDeleting(true);
+    setDeleteError('');
+    try {
+      await deleteTransaction(selected.id);
+      setSelected(null);
+    } catch {
+      setDeleteError('Nie udało się usunąć transakcji. Spróbuj ponownie.');
+    } finally {
+      setDeleting(false);
+    }
+  }
   const groups = items.reduce<Record<string, Transaction[]>>((result, item) => {
     (result[item.date] ??= []).push(item);
     return result;
@@ -25,13 +45,9 @@ export default function TransactionsScreen() {
       </View>
       {Object.entries(groups).map(([date, transactions]) => <View key={date} style={styles.group}>
         <Text style={styles.date}>{dateLabel(date)}</Text>
-        {transactions.map(item => <View key={item.id}>
-          <TransactionRow item={item} onPress={() => setSelected(item)} />
-          <Pressable accessibilityRole="button" accessibilityLabel={'Usuń: ' + (item.description || item.category)}
-            onPress={() => setSelected(item)} style={{ alignSelf: 'flex-end', minHeight: 48, minWidth: 64, justifyContent: 'center', alignItems: 'center' }}>
-            <Text style={{ color: palette.primary, fontWeight: '600' }}>Usuń</Text>
-          </Pressable>
-        </View>)}
+        {transactions.map(item => (
+          <TransactionRow key={item.id} item={item} onPress={() => setSelected(item)} />
+        ))}
       </View>)}
       {items.length === 0 && <View style={{ paddingVertical: 32 }}>
         <Text style={ui.heading}>Brak transakcji</Text>
@@ -40,14 +56,15 @@ export default function TransactionsScreen() {
       <View style={{ flex: 1, minHeight: 28 }} />
       <AddButton />
     </Screen>
-    <Modal visible={!!selected} transparent animationType="fade" onRequestClose={() => setSelected(null)}>
+    <Modal visible={!!selected} transparent animationType="fade" onRequestClose={closeDialog}>
       <View style={styles.scrim}>
         <View style={styles.dialog} accessibilityViewIsModal>
-          <View style={ui.row}><Text style={ui.heading}>Usunąć transakcję?</Text><IconButton name="close" label="Zamknij" onPress={() => setSelected(null)} /></View>
+          <View style={ui.row}><Text style={ui.heading}>Usunąć transakcję?</Text><IconButton name="close" label="Zamknij" onPress={closeDialog} /></View>
           <Text style={ui.body}>{selected?.description || selected?.category}</Text>
-          <Text style={[ui.muted, styles.detail]}>{selected?.date} · {money(selected?.amount ?? 0)}</Text>
-          <Button label="Usuń transakcję" onPress={() => { if (selected) deleteTransaction(selected.id); setSelected(null); }} />
-          <Pressable style={styles.cancel} accessibilityRole="button" onPress={() => setSelected(null)}><Text style={ui.body}>Zachowaj</Text></Pressable>
+          <Text style={[ui.muted, styles.detail]}>{selected?.date} · {money((selected?.amountCents ?? 0) / 100)}</Text>
+          {deleteError ? <Text accessibilityRole="alert">{deleteError}</Text> : null}
+          <Button disabled={deleting} label={deleting ? 'Usuwanie…' : 'Usuń transakcję'} onPress={confirmDelete} />
+          <Pressable style={styles.cancel} accessibilityRole="button" onPress={closeDialog}><Text style={ui.body}>Zachowaj</Text></Pressable>
         </View>
       </View>
     </Modal>

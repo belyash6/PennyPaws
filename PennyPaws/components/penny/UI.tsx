@@ -38,8 +38,8 @@ export function ExampleNote({ text = 'Dane przykładowe' }: { text?: string }) {
   return <Text style={styles.example}>{text}</Text>;
 }
 
-export function Button({ label, onPress, icon }: { label: string; onPress: () => void; icon?: IconName }) {
-  return <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
+export function Button({ label, onPress, icon, disabled }: { label: string; onPress: () => void; icon?: IconName; disabled?: boolean }) {
+  return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
     {icon ? <Icon name={icon} color={palette.white} size={24} /> : null}
     <Text style={styles.buttonText}>{label}</Text>
   </Pressable>;
@@ -56,14 +56,14 @@ export function TransactionRow({ item, date = false, onPress }: {
   item: Transaction; date?: boolean; onPress?: () => void;
 }) {
   return <Pressable disabled={!onPress} onPress={onPress} accessibilityRole={onPress ? 'button' : undefined}
-    accessibilityLabel={`${item.description || item.category}, ${item.category}, ${item.type === 'income' ? 'przychód' : 'wydatek'} ${money(item.amount)}, ${item.date}`}
+    accessibilityLabel={`${item.description || item.category}, ${item.category}, ${item.type === 'income' ? 'przychód' : 'wydatek'} ${money(item.amountCents / 100)}, ${item.date}`}
     style={({ pressed }) => [styles.transaction, pressed && styles.pressed]}>
     <View style={styles.transactionText}>
       <Text style={styles.transactionTitle}>{item.description || item.category}</Text>
       <Text style={ui.muted}>{date ? `${dateLabel(item.date)} · ` : ''}{item.category}</Text>
     </View>
     <Text style={[styles.amount, ui.money, item.type === 'income' && { color: palette.income }]}>
-      {item.type === 'income' ? '+' : '−'}{money(item.amount)}
+      {item.type === 'income' ? '+' : '−'}{money(item.amountCents / 100)}
     </Text>
   </Pressable>;
 }

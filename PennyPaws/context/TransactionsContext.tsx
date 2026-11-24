@@ -1,16 +1,11 @@
-import React, {
-  createContext,
-  useContext,
-  useState,
-  ReactNode,
-} from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { ActivityIndicator, Button, Text, View } from 'react-native';
+import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 
 export type TransactionType = 'income' | 'expense';
-
-// lista transakcji, dodawanie i usuwanie transakcji, kontekst dla całej aplikacji
 export type Transaction = {
-  id: string;
-  amount: number;
+  id: number;
+  amountCents: number;
   category: string;
   date: string;
   type: TransactionType;
@@ -19,57 +14,75 @@ export type Transaction = {
 
 type TransactionsContextType = {
   transactions: Transaction[];
-  addTransaction: (
-    transaction: Omit<Transaction, 'id'>
-  ) => void;
-  deleteTransaction: (id: string) => void;
+  addTransaction: (transaction: Omit<Transaction, 'id'>) => Promise<void>;
+  deleteTransaction: (id: number) => Promise<void>;
 };
 
-const TransactionsContext =
-  createContext<TransactionsContextType | undefined>(undefined);
+const TransactionsContext = createContext<TransactionsContextType | undefined>(undefined);
 
-export function TransactionsProvider({
-  children,
-}: {
-  children: ReactNode;
-}) {
+export function TransactionsProvider({ children }: { children: ReactNode }) {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [database, setDatabase] = useState<SQLiteDatabase>();
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
-  function addTransaction(
-    transaction: Omit<Transaction, 'id'>
-  ) {
-    setTransactions((previous) => [
-      {
-        ...transaction,
-        id: `${Date.now()}-${Math.random()}`,
-      },
-      ...previous,
-    ]);
-  }
+  useEffect(() => {
+    let active = true;
+    let connection: SQLiteDatabase | undefined;
+    async function load() {
+      try {
+        connection = await openDatabaseAsync('pennypaws.db');
+        await connection.execAsync(`CREATE TABLE IF NOT EXISTS transactions (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          type TEXT NOT NULL CHECK(type IN ('income', 'expense')),
+          amountCents INTEGER NOT NULL CHECK(typeof(amountCents) = 'integer' AND amountCents > 0),
+          category TEXT NOT NULL, date TEXT NOT NULL, description TEXT NOT NULL
+        )`);
+        const rows = await connection.getAllAsync<Transaction>('SELECT * FROM transactions ORDER BY date DESC, id DESC');
+        if (active) {
+          setTransactions(rows);
+          setDatabase(connection);
+        }
+      } catch {
+        if (active) setFailed(true);
+      }
+    }
+    const loading = load();
+    return () => {
+      active = false;
+      void loading.then(() => connection?.closeAsync()).catch(() => {});
+    };
+  }, [attempt]);
 
-  function deleteTransaction(id: string) {
-    setTransactions((previous) =>
-      previous.filter((transaction) => transaction.id !== id)
+  if (!database) return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 }}>
+    {failed ? <><Text>Nie udało się wczytać transakcji.</Text><Button title="Spróbuj ponownie" onPress={() => {
+      setFailed(false);
+      setAttempt(value => value + 1);
+    }} /></> : <><ActivityIndicator /><Text>Wczytywanie transakcji…</Text></>}
+  </View>;
+
+  const db = database;
+  async function addTransaction(transaction: Omit<Transaction, 'id'>) {
+    const { type, amountCents, category, date, description } = transaction;
+    const result = await db.runAsync(
+      'INSERT INTO transactions (type, amountCents, category, date, description) VALUES (?, ?, ?, ?, ?)',
+      type, amountCents, category, date, description
     );
+    setTransactions(previous => [{ ...transaction, id: result.lastInsertRowId }, ...previous]);
   }
 
-  return (
-    <TransactionsContext.Provider
-      value={{ transactions, addTransaction, deleteTransaction }}
-    >
-      {children}
-    </TransactionsContext.Provider>
-  );
+  async function deleteTransaction(id: number) {
+    await db.runAsync('DELETE FROM transactions WHERE id = ?', id);
+    setTransactions(previous => previous.filter(transaction => transaction.id !== id));
+  }
+
+  return <TransactionsContext.Provider value={{ transactions, addTransaction, deleteTransaction }}>
+    {children}
+  </TransactionsContext.Provider>;
 }
 
 export function useTransactions() {
   const context = useContext(TransactionsContext);
-
-  if (!context) {
-    throw new Error(
-      'useTransactions musi być użyty wewnątrz TransactionsProvider.'
-    );
-  }
-
+  if (!context) throw new Error('Brak TransactionsProvider.');
   return context;
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -20,10 +20,15 @@ export default function AddTransactionScreen() {
   const [error, setError] = useState('');
   const goBack = () => router.canGoBack() ? router.back() : router.replace('/');
 
-  function handleAddTransaction() {
-    const numericAmount = Number(amount.replace(',', '.'));
-    if (!amount.trim() || !Number.isFinite(numericAmount) || numericAmount <= 0) {
-      setError('Wpisz kwotę większą od zera.'); return;
+  const busy = useRef(false);
+  const [saving, setSaving] = useState(false);
+
+  async function handleAddTransaction() {
+    if (busy.current) return;
+    const parts = /^(\d+)(?:[.,](\d{1,2}))?$/.exec(amount.trim());
+    const amountCents = parts ? Number(parts[1] + (parts[2] ?? '').padEnd(2, '0')) : 0;
+    if (!Number.isSafeInteger(amountCents) || amountCents <= 0) {
+      setError('Podaj dodatnią kwotę z dokładnością do grosza.'); return;
     }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
       setError('Wpisz datę w formacie RRRR-MM-DD.'); return;
@@ -32,8 +37,18 @@ export default function AddTransactionScreen() {
     if (Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== date) {
       setError('Sprawdź wpisaną datę.'); return;
     }
-    addTransaction({ amount: numericAmount, category, date, type, description: description.trim() });
-    goBack();
+    busy.current = true;
+    setSaving(true);
+    setError('');
+    try {
+      await addTransaction({ amountCents, category, date, type, description: description.trim() });
+      goBack();
+    } catch {
+      setError('Nie udało się zapisać transakcji. Spróbuj ponownie.');
+    } finally {
+      busy.current = false;
+      setSaving(false);
+    }
   }
   const dateText = date === new Date().toISOString().slice(0, 10) ? 'Dzisiaj' : date;
 
@@ -73,7 +88,7 @@ export default function AddTransactionScreen() {
         </View>
         {error ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{error}</Text> : null}
         <View style={{ flex: 1, minHeight: 48 }} />
-        <Button label={type === 'expense' ? 'Zapisz wydatek' : 'Zapisz przychód'} onPress={handleAddTransaction} />
+        <Button disabled={saving} label={saving ? 'Zapisywanie…' : type === 'expense' ? 'Zapisz wydatek' : 'Zapisz przychód'} onPress={handleAddTransaction} />
       </ScrollView>
     </KeyboardAvoidingView>
     <Modal visible={categoryOpen} transparent animationType="slide" onRequestClose={() => setCategoryOpen(false)}>
