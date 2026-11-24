@@ -15,6 +15,7 @@ export type Transaction = {
 type TransactionsContextType = {
   transactions: Transaction[];
   addTransaction: (transaction: Omit<Transaction, 'id'>) => Promise<void>;
+  updateTransaction: (transaction: Transaction) => Promise<void>;
   deleteTransaction: (id: number) => Promise<void>;
 };
 
@@ -71,12 +72,22 @@ export function TransactionsProvider({ children }: { children: ReactNode }) {
     setTransactions(previous => [{ ...transaction, id: result.lastInsertRowId }, ...previous]);
   }
 
+  async function updateTransaction(transaction: Transaction) {
+    const { id, type, amountCents, category, date, description } = transaction;
+    const result = await db.runAsync(
+      'UPDATE transactions SET type = ?, amountCents = ?, category = ?, date = ?, description = ? WHERE id = ?',
+      type, amountCents, category, date, description, id
+    );
+    if (result.changes !== 1) throw new Error('Nie znaleziono transakcji.');
+    setTransactions(previous => previous.map(item => item.id === id ? transaction : item));
+  }
+
   async function deleteTransaction(id: number) {
     await db.runAsync('DELETE FROM transactions WHERE id = ?', id);
     setTransactions(previous => previous.filter(transaction => transaction.id !== id));
   }
 
-  return <TransactionsContext.Provider value={{ transactions, addTransaction, deleteTransaction }}>
+  return <TransactionsContext.Provider value={{ transactions, addTransaction, updateTransaction, deleteTransaction }}>
     {children}
   </TransactionsContext.Provider>;
 }

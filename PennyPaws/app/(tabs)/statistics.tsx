@@ -1,24 +1,46 @@
+import { useState } from 'react';
+import { useTransactions } from '@/context/TransactionsContext';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, G } from 'react-native-svg';
-import { ExampleNote, Month, Screen } from '@/components/penny/UI';
+import { ExampleNote, IconButton, Screen } from '@/components/penny/UI';
 import { money, preview } from '@/components/penny/preview';
 import { palette, ui } from '@/constants/design';
 
-// Visual fixture only: statistics calculations and budget editing are not implemented.
 export default function StatisticsScreen() {
+  const { transactions } = useTransactions();
+  const [month, setMonth] = useState(() => {
+    const today = new Date();
+    return new Date(today.getFullYear(), today.getMonth(), 1);
+  });
+  function moveMonth(offset: number) {
+    setMonth(current => new Date(current.getFullYear(), current.getMonth() + offset, 1));
+  }
+  const monthKey = month.getFullYear() + '-' + String(month.getMonth() + 1).padStart(2, '0');
+  let incomeCents = 0;
+  let expenseCents = 0;
+  for (const item of transactions) {
+    if (item.date.slice(0, 7) !== monthKey) continue;
+    if (item.type === 'income') incomeCents += item.amountCents;
+    else expenseCents += item.amountCents;
+  }
+  const balanceCents = incomeCents - expenseCents;
   const circumference = 2 * Math.PI * 58;
   return <Screen>
     <Text style={ui.title}>Statystyki</Text>
-    <View style={[ui.divider, styles.month]}><Month label={preview.month} /></View>
-    <ExampleNote />
+    <View style={[ui.row, ui.divider, styles.month]}>
+      <IconButton name="chevron-back" label="Poprzedni miesiąc" onPress={() => moveMonth(-1)} />
+      <Text style={ui.body}>{month.toLocaleDateString('pl-PL', { month: 'long', year: 'numeric' })}</Text>
+      <IconButton name="chevron-forward" label="Następny miesiąc" onPress={() => moveMonth(1)} />
+    </View>
     {[
-      { label: 'Przychody', value: money(preview.income), positive: true },
-      { label: 'Wydatki', value: money(preview.expenses), positive: false },
-      { label: 'Saldo miesiąca', value: '+' + money(preview.balance), positive: true },
+      { label: 'Przychody', value: money(incomeCents / 100), positive: true },
+      { label: 'Wydatki', value: money(expenseCents / 100), positive: false },
+      { label: 'Saldo miesiąca', value: (balanceCents > 0 ? '+' : '') + money(balanceCents / 100), positive: balanceCents > 0 },
     ].map(row => <View key={row.label} style={[ui.row, ui.divider, styles.summary]}>
       <Text style={ui.body}>{row.label}</Text>
       <Text style={[styles.value, ui.money, row.positive && { color: palette.income }]}>{row.value}</Text>
     </View>)}
+    <ExampleNote text="Przykładowy wykres wydatków" />
     <View style={styles.chartSection}>
       <View accessible accessibilityLabel="Przykładowe wydatki: Jedzenie 50%, Transport 20%, Rozrywka 20%, Inne 10%">
         <Svg width={154} height={154} viewBox="0 0 154 154">
@@ -40,7 +62,7 @@ export default function StatisticsScreen() {
       </View>
     </View>
     <View style={[ui.row, styles.budget]}>
-      <View><Text style={ui.body}>Limit miesięczny</Text><Text style={[styles.limit, ui.money]}>{money(preview.limit, 0)}</Text></View>
+      <View><Text style={ui.body}>Przykładowy limit miesięczny</Text><Text style={[styles.limit, ui.money]}>{money(preview.limit, 0)}</Text></View>
       <Text style={styles.change} accessibilityLabel="Zmień limit — wkrótce">Zmień</Text>
     </View>
   </Screen>;

@@ -1,20 +1,31 @@
 import { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Icon, IconButton } from '@/components/penny/UI';
-import { TransactionType, useTransactions } from '@/context/TransactionsContext';
+import { type Transaction, TransactionType, useTransactions } from '@/context/TransactionsContext';
 import { palette, ui } from '@/constants/design';
 
 const categories = ['Jedzenie', 'Transport', 'Zakupy', 'Rachunki', 'Rozrywka', 'Zdrowie', 'Wynagrodzenie', 'Inne'];
 
 export default function AddTransactionScreen() {
-  const { addTransaction } = useTransactions();
-  const [type, setType] = useState<TransactionType>('expense');
-  const [amount, setAmount] = useState('');
-  const [category, setCategory] = useState('Jedzenie');
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
-  const [description, setDescription] = useState('');
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { transactions } = useTransactions();
+  const original = transactions.find(item => String(item.id) === id);
+  if (id !== undefined && !original) return <SafeAreaView style={styles.content}>
+    <Text style={ui.heading}>Nie znaleziono transakcji.</Text>
+    <Button label="Wróć do transakcji" onPress={() => router.replace('/transactions')} />
+  </SafeAreaView>;
+  return <TransactionForm key={id ?? 'new'} original={original} />;
+}
+
+function TransactionForm({ original }: { original?: Transaction }) {
+  const { addTransaction, updateTransaction } = useTransactions();
+  const [type, setType] = useState<TransactionType>(original?.type ?? 'expense');
+  const [amount, setAmount] = useState(() => original ? String(original.amountCents).padStart(3, '0').replace(/(\d{2})$/, ',$1') : '');
+  const [category, setCategory] = useState(original?.category ?? 'Jedzenie');
+  const [date, setDate] = useState(original?.date ?? new Date().toISOString().slice(0, 10));
+  const [description, setDescription] = useState(original?.description ?? '');
   const [categoryOpen, setCategoryOpen] = useState(false);
   const [dateEditing, setDateEditing] = useState(false);
   const [error, setError] = useState('');
@@ -23,7 +34,7 @@ export default function AddTransactionScreen() {
   const busy = useRef(false);
   const [saving, setSaving] = useState(false);
 
-  async function handleAddTransaction() {
+  async function handleSave() {
     if (busy.current) return;
     const parts = /^(\d+)(?:[.,](\d{1,2}))?$/.exec(amount.trim());
     const amountCents = parts ? Number(parts[1] + (parts[2] ?? '').padEnd(2, '0')) : 0;
@@ -41,7 +52,9 @@ export default function AddTransactionScreen() {
     setSaving(true);
     setError('');
     try {
-      await addTransaction({ amountCents, category, date, type, description: description.trim() });
+      const values = { amountCents, category, date, type, description: description.trim() };
+      if (original) await updateTransaction({ ...values, id: original.id });
+      else await addTransaction(values);
       goBack();
     } catch {
       setError('Nie udało się zapisać transakcji. Spróbuj ponownie.');
@@ -55,10 +68,10 @@ export default function AddTransactionScreen() {
   return <SafeAreaView style={styles.safe}>
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <View style={styles.header}><IconButton name="arrow-back" label="Wróć" onPress={goBack} /><Text style={ui.title}>{type === 'expense' ? 'Nowy wydatek' : 'Nowy przychód'}</Text></View>
+        <View style={styles.header}><IconButton name="arrow-back" label="Wróć" onPress={goBack} /><Text style={ui.title}>{original ? 'Edytuj transakcję' : type === 'expense' ? 'Nowy wydatek' : 'Nowy przychód'}</Text></View>
         <View style={styles.types}>
           {(['expense', 'income'] as const).map(value => <Pressable key={value} accessibilityRole="tab" accessibilityState={{ selected: type === value }}
-            style={[styles.type, type === value && styles.activeType]} onPress={() => { setType(value); setCategory(value === 'income' ? 'Wynagrodzenie' : 'Jedzenie'); }}>
+            style={[styles.type, type === value && styles.activeType]} onPress={() => { if (value === type) return; setType(value); setCategory(value === 'income' ? 'Wynagrodzenie' : 'Jedzenie'); }}>
             <Text style={[styles.typeText, type === value && styles.activeText]}>{value === 'expense' ? 'Wydatek' : 'Przychód'}</Text>
           </Pressable>)}
         </View>
@@ -88,7 +101,7 @@ export default function AddTransactionScreen() {
         </View>
         {error ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{error}</Text> : null}
         <View style={{ flex: 1, minHeight: 48 }} />
-        <Button disabled={saving} label={saving ? 'Zapisywanie…' : type === 'expense' ? 'Zapisz wydatek' : 'Zapisz przychód'} onPress={handleAddTransaction} />
+        <Button disabled={saving} label={saving ? 'Zapisywanie…' : original ? 'Zapisz zmiany' : type === 'expense' ? 'Zapisz wydatek' : 'Zapisz przychód'} onPress={handleSave} />
       </ScrollView>
     </KeyboardAvoidingView>
     <Modal visible={categoryOpen} transparent animationType="slide" onRequestClose={() => setCategoryOpen(false)}>
