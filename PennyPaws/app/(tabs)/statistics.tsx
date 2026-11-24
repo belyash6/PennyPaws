@@ -3,9 +3,14 @@ import { useState } from 'react';
 import { useTransactions } from '@/context/TransactionsContext';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, G } from 'react-native-svg';
-import { ExampleNote, IconButton, Screen } from '@/components/penny/UI';
-import { money, preview } from '@/components/penny/preview';
+import { IconButton, Screen } from '@/components/penny/UI';
+import { money } from '@/components/penny/preview';
 import { palette, ui } from '@/constants/design';
+
+const categoryColors: Record<string, string> = {
+  Jedzenie: '#F766A0', Transport: '#00A2A5', Rozrywka: '#B899D3', Zakupy: '#D99945',
+  Rachunki: '#729BD0', Zdrowie: '#76AC73', Wynagrodzenie: '#B77A77', Inne: '#A39B96',
+};
 
 export default function StatisticsScreen() {
   const { transactions } = useTransactions();
@@ -17,15 +22,27 @@ export default function StatisticsScreen() {
     setMonth(current => new Date(current.getFullYear(), current.getMonth() + offset, 1));
   }
   const selectedMonth = monthKey(month);
+  const totals = new Map<string, number>();
   let incomeCents = 0;
   let expenseCents = 0;
   for (const item of transactions) {
     if (item.date.slice(0, 7) !== selectedMonth) continue;
     if (item.type === 'income') incomeCents += item.amountCents;
-    else expenseCents += item.amountCents;
+    else {
+      expenseCents += item.amountCents;
+      totals.set(item.category, (totals.get(item.category) ?? 0) + item.amountCents);
+    }
   }
   const balanceCents = incomeCents - expenseCents;
   const circumference = 2 * Math.PI * 58;
+  let offset = 0;
+  const categories = [];
+  for (const [name, cents] of [...totals].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'pl'))) {
+    const fraction = cents / expenseCents;
+    const start = offset;
+    offset += fraction * circumference;
+    categories.push({ name, cents, fraction, start, color: categoryColors[name] ?? categoryColors.Inne });
+  }
   return <Screen>
     <Text style={ui.title}>Statystyki</Text>
     <View style={[ui.row, ui.divider, styles.month]}>
@@ -41,27 +58,25 @@ export default function StatisticsScreen() {
       <Text style={ui.body}>{row.label}</Text>
       <Text style={[styles.value, ui.money, row.positive && { color: palette.income }]}>{row.value}</Text>
     </View>)}
-    <ExampleNote text="Przykładowy wykres wydatków" />
+    <Text style={[ui.heading, { marginTop: 24 }]}>Wydatki według kategorii</Text>
+    {categories.length === 0 ? <Text style={ui.muted}>Brak wydatków w tym miesiącu.</Text> :
     <View style={styles.chartSection}>
-      <View accessible accessibilityLabel="Przykładowe wydatki: Jedzenie 50%, Transport 20%, Rozrywka 20%, Inne 10%">
+      <View>
         <Svg width={154} height={154} viewBox="0 0 154 154">
           <G transform="rotate(-90 77 77)">
-          {preview.categories.map((category, index) => {
-            const start = preview.categories.slice(0, index).reduce((sum, item) => sum + item.fraction, 0) * circumference;
-            return <Circle key={category.name} cx={77} cy={77} r={58} fill="none" stroke={category.color} strokeWidth={36}
-              strokeDasharray={[category.fraction * circumference, circumference]} strokeDashoffset={-start} />;
-          })}
+          {categories.map(category => <Circle key={category.name} cx={77} cy={77} r={58} fill="none" stroke={category.color} strokeWidth={36}
+              strokeDasharray={[category.fraction * circumference, circumference]} strokeDashoffset={-category.start} />)}
           </G>
         </Svg>
       </View>
       <View style={styles.legend}>
-        {preview.categories.map(category => <View key={category.name} style={styles.legendRow}>
+        {categories.map(category => <View key={category.name} style={styles.legendRow}>
           <View style={[styles.dot, { backgroundColor: category.color }]} />
-          <Text style={styles.category}>{category.name}</Text>
-          <Text style={[ui.muted, ui.money]}>{money(category.amount, 0)}</Text>
+          <Text style={styles.category}>{category.name} · {category.fraction.toLocaleString('pl-PL', { style: 'percent', maximumFractionDigits: 1 })}</Text>
+          <Text style={[ui.muted, ui.money]}>{money(category.cents / 100)}</Text>
         </View>)}
       </View>
-    </View>
+    </View>}
     <Budget key={selectedMonth} month={selectedMonth} spent={expenseCents} />
   </Screen>;
 }
