@@ -13,6 +13,8 @@ export type Transaction = {
 };
 
 type TransactionsContextType = {
+  budgets: Partial<Record<string, number>>;
+  saveBudget: (month: string, cents: number) => Promise<void>;
   transactions: Transaction[];
   addTransaction: (transaction: Omit<Transaction, 'id'>) => Promise<void>;
   updateTransaction: (transaction: Transaction) => Promise<void>;
@@ -23,6 +25,7 @@ const TransactionsContext = createContext<TransactionsContextType | undefined>(u
 
 export function TransactionsProvider({ children }: { children: ReactNode }) {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [budgets, setBudgets] = useState<Partial<Record<string, number>>>({});
   const [database, setDatabase] = useState<SQLiteDatabase>();
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -39,8 +42,16 @@ export function TransactionsProvider({ children }: { children: ReactNode }) {
           amountCents INTEGER NOT NULL CHECK(typeof(amountCents) = 'integer' AND amountCents > 0),
           category TEXT NOT NULL, date TEXT NOT NULL, description TEXT NOT NULL
         )`);
+        await connection.execAsync(`CREATE TABLE IF NOT EXISTS monthly_budgets (
+          month TEXT PRIMARY KEY NOT NULL,
+          limitCents INTEGER NOT NULL CHECK(typeof(limitCents) = 'integer' AND limitCents > 0)
+        )`);
+        const limits = await connection.getAllAsync<{ month: string; limitCents: number }>(
+          'SELECT month, limitCents FROM monthly_budgets'
+        );
         const rows = await connection.getAllAsync<Transaction>('SELECT * FROM transactions ORDER BY date DESC, id DESC');
         if (active) {
+          setBudgets(Object.fromEntries(limits.map(row => [row.month, row.limitCents])));
           setTransactions(rows);
           setDatabase(connection);
         }
@@ -63,6 +74,14 @@ export function TransactionsProvider({ children }: { children: ReactNode }) {
   </View>;
 
   const db = database;
+  async function saveBudget(month: string, cents: number) {
+    await db.runAsync(
+      'INSERT INTO monthly_budgets (month, limitCents) VALUES (?, ?) ON CONFLICT(month) DO UPDATE SET limitCents = excluded.limitCents',
+      month, cents
+    );
+    setBudgets(previous => ({ ...previous, [month]: cents }));
+  }
+
   async function addTransaction(transaction: Omit<Transaction, 'id'>) {
     const { type, amountCents, category, date, description } = transaction;
     const result = await db.runAsync(
@@ -87,7 +106,7 @@ export function TransactionsProvider({ children }: { children: ReactNode }) {
     setTransactions(previous => previous.filter(transaction => transaction.id !== id));
   }
 
-  return <TransactionsContext.Provider value={{ transactions, addTransaction, updateTransaction, deleteTransaction }}>
+  return <TransactionsContext.Provider value={{ budgets, saveBudget, transactions, addTransaction, updateTransaction, deleteTransaction }}>
     {children}
   </TransactionsContext.Provider>;
 }

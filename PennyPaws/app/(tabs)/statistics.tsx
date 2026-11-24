@@ -1,3 +1,4 @@
+import { Budget, monthKey } from '@/components/penny/Budget';
 import { useState } from 'react';
 import { useTransactions } from '@/context/TransactionsContext';
 import { StyleSheet, Text, View } from 'react-native';
@@ -15,11 +16,11 @@ export default function StatisticsScreen() {
   function moveMonth(offset: number) {
     setMonth(current => new Date(current.getFullYear(), current.getMonth() + offset, 1));
   }
-  const monthKey = month.getFullYear() + '-' + String(month.getMonth() + 1).padStart(2, '0');
+  const selectedMonth = monthKey(month);
   let incomeCents = 0;
   let expenseCents = 0;
   for (const item of transactions) {
-    if (item.date.slice(0, 7) !== monthKey) continue;
+    if (item.date.slice(0, 7) !== selectedMonth) continue;
     if (item.type === 'income') incomeCents += item.amountCents;
     else expenseCents += item.amountCents;
   }
@@ -61,10 +62,7 @@ export default function StatisticsScreen() {
         </View>)}
       </View>
     </View>
-    <View style={[ui.row, styles.budget]}>
-      <View><Text style={ui.body}>Przykładowy limit miesięczny</Text><Text style={[styles.limit, ui.money]}>{money(preview.limit, 0)}</Text></View>
-      <Text style={styles.change} accessibilityLabel="Zmień limit — wkrótce">Zmień</Text>
-    </View>
+    <Budget key={selectedMonth} month={selectedMonth} spent={expenseCents} />
   </Screen>;
 }
 const styles = StyleSheet.create({
@@ -76,7 +74,4 @@ const styles = StyleSheet.create({
   legendRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   dot: { width: 13, height: 13, borderRadius: 5 },
   category: { flex: 1, color: palette.text, fontSize: 14, fontWeight: '600' },
-  budget: { borderTopWidth: 1, borderTopColor: palette.line, paddingTop: 24 },
-  limit: { fontSize: 22, color: palette.text, fontWeight: '700', marginTop: 3 },
-  change: { color: palette.primary, fontSize: 16, fontWeight: '600', paddingVertical: 14 },
 });

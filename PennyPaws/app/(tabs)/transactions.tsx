@@ -1,3 +1,4 @@
+import { MonthPicker, Option } from '@/components/penny/MonthPicker';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -5,18 +6,6 @@ import { AddButton, Button, Icon, IconButton, Screen, TransactionRow } from '@/c
 import { dateLabel, money, useTransactionPresentation } from '@/components/penny/preview';
 import { Transaction, useTransactions } from '@/context/TransactionsContext';
 import { palette, ui } from '@/constants/design';
-
-function monthName(value: string) {
-  return new Date(value + '-01T12:00:00').toLocaleDateString('pl-PL', { month: 'long', year: 'numeric' });
-}
-
-function Option({ label, active, choose }: { label: string; active: boolean; choose: () => void }) {
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: active }}
-    style={styles.option} onPress={choose}>
-    <Text style={ui.body}>{label}</Text>
-    {active && <Icon name="checkmark" color={palette.primary} />}
-  </Pressable>;
-}
 
 export default function TransactionsScreen() {
   const { items } = useTransactionPresentation();
@@ -47,8 +36,7 @@ export default function TransactionsScreen() {
   const [category, setCategory] = useState('');
   const [type, setType] = useState<Transaction['type'] | ''>('');
   const [oldestFirst, setOldestFirst] = useState(false);
-  const [panel, setPanel] = useState<'month' | 'filters' | null>(null);
-  const months = [...new Set(items.map(item => item.date.slice(0, 7)))].sort().reverse();
+  const [panel, setPanel] = useState(false);
   const categories = [...new Set(items.map(item => item.category))].sort((a, b) => a.localeCompare(b, 'pl'));
   const search = query.trim().toLocaleLowerCase('pl');
   const visible = items.filter(item =>
@@ -79,10 +67,8 @@ export default function TransactionsScreen() {
         {!!query && <IconButton name="close" label="Wyczyść wyszukiwanie" onPress={() => setQuery('')} />}
       </View>
       <View style={[ui.row, ui.divider, styles.toolbar]}>
-        <Pressable accessibilityRole="button" accessibilityLabel={month ? monthName(month) : 'Wszystkie miesiące'} style={styles.filter} onPress={() => setPanel('month')}>
-          <Text style={ui.body}>{month ? monthName(month) : 'Wszystkie miesiące'}</Text><Icon name="chevron-down" size={18} />
-        </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Filtry" style={styles.filter} onPress={() => setPanel('filters')}>
+        <MonthPicker month={month} setMonth={setMonth} />
+        <Pressable accessibilityRole="button" accessibilityLabel="Filtry" style={styles.filter} onPress={() => setPanel(true)}>
           <Icon name="filter-outline" size={21} /><Text style={ui.body}>{filterCount ? 'Filtry (' + filterCount + ')' : 'Filtry'}</Text>
         </Pressable>
       </View>
@@ -103,14 +89,11 @@ export default function TransactionsScreen() {
       <View style={{ flex: 1, minHeight: 28 }} />
       <AddButton />
     </Screen>
-    <Modal visible={panel !== null} transparent animationType="fade" onRequestClose={() => setPanel(null)}>
+    <Modal visible={panel} transparent animationType="fade" onRequestClose={() => setPanel(false)}>
       <View style={styles.scrim}><View style={[styles.dialog, { maxHeight: '85%' }]} accessibilityViewIsModal>
-        <View style={ui.row}><Text style={ui.heading}>{panel === 'month' ? 'Miesiąc' : 'Filtry'}</Text>
-          <IconButton name="close" label="Zamknij" onPress={() => setPanel(null)} /></View>
+        <View style={ui.row}><Text style={ui.heading}>Filtry</Text>
+          <IconButton name="close" label="Zamknij" onPress={() => setPanel(false)} /></View>
         <ScrollView>
-          {panel === 'month' ? ['', ...months].map(value => <Option key={value}
-            label={value ? monthName(value) : 'Wszystkie miesiące'} active={month === value}
-            choose={() => { setMonth(value); setPanel(null); }} />) : <>
             <Text style={styles.section}>Typ transakcji</Text>
             {(['', 'expense', 'income'] as const).map(value => <Option key={value}
               label={{ '': 'Wszystkie typy', expense: 'Wydatki', income: 'Przychody' }[value]}
@@ -121,9 +104,8 @@ export default function TransactionsScreen() {
             <Text style={styles.section}>Kolejność</Text>
             <Option label="Od najnowszych" active={!oldestFirst} choose={() => setOldestFirst(false)} />
             <Option label="Od najstarszych" active={oldestFirst} choose={() => setOldestFirst(true)} />
-          </>}
         </ScrollView>
-        {panel === 'filters' && <Button label="Pokaż wyniki" onPress={() => setPanel(null)} />}
+        <Button label="Pokaż wyniki" onPress={() => setPanel(false)} />
       </View></View>
     </Modal>
     <Modal visible={!!selected} transparent animationType="fade" onRequestClose={closeDialog}>
@@ -138,15 +120,15 @@ export default function TransactionsScreen() {
             router.push({ pathname: '/add-transaction', params: { id: selected.id } });
           }} />
           {deleteError ? <Text accessibilityRole="alert">{deleteError}</Text> : null}
-          <View style={{ marginTop: 12 }}><Button disabled={deleting} label={deleting ? 'Usuwanie…' : 'Usuń transakcję'} onPress={confirmDelete} /></View>
-          <Pressable style={styles.cancel} accessibilityRole="button" onPress={closeDialog}><Text style={ui.body}>Zachowaj</Text></Pressable>
+          <Pressable style={styles.deleteAction} accessibilityRole="button" onPress={confirmDelete} disabled={deleting}>
+            <Text style={ui.body}>{deleting ? 'Usuwanie…' : 'Usuń transakcję'}</Text>
+          </Pressable>
         </View>
       </View>
     </Modal>
   </>;
 }
 const styles = StyleSheet.create({
-  option: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   section: { ...ui.heading, marginTop: 16 },
   search: { backgroundColor: palette.subtle, borderRadius: 24, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, marginTop: 26, marginBottom: 10 },
   toolbar: { marginBottom: 14, flexWrap: 'wrap', gap: 4, paddingBottom: 8 },
@@ -156,5 +138,5 @@ const styles = StyleSheet.create({
   scrim: { flex: 1, backgroundColor: '#32142D55', alignItems: 'center', justifyContent: 'center', padding: 24 },
   dialog: { backgroundColor: palette.background, borderRadius: 20, padding: 24, width: '100%', maxWidth: 420 },
   detail: { marginTop: 8, marginBottom: 24 },
-  cancel: { minHeight: 48, marginTop: 12, alignItems: 'center', justifyContent: 'center' },
+  deleteAction: { minHeight: 48, marginTop: 12, alignItems: 'center', justifyContent: 'center' },
 });
