@@ -1,9 +1,10 @@
 import { Tabs } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/components/penny/UI';
-import { palette } from '@/constants/design';
+import { useDesign } from '@/constants/design';
 
 export default function TabLayout() {
+  const { palette } = useDesign();
   const insets = useSafeAreaInsets();
   return <Tabs screenOptions={{
     headerShown: false,

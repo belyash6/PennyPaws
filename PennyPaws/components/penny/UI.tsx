@@ -3,17 +3,19 @@ import { Pressable, ScrollView, StyleSheet, Text, View, ViewStyle } from 'react-
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import { palette, ui } from '@/constants/design';
+import { useDesign, themedStyles } from '@/constants/design';
 import { Transaction } from '@/context/TransactionsContext';
 import { dateLabel, money } from './preview';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
-export function Icon({ name, size = 23, color = palette.text }: { name: IconName; size?: number; color?: ComponentProps<typeof Ionicons>['color'] | null }) {
+export function Icon({ name, size = 23, color }: { name: IconName; size?: number; color?: ComponentProps<typeof Ionicons>['color'] | null }) {
+  const { palette } = useDesign();
   return <Ionicons name={name} size={size} color={color ?? palette.text} />;
 }
 
 export function Screen({ children, bottom = false, contentStyle }: { children: ReactNode; bottom?: boolean; contentStyle?: ViewStyle }) {
+  const styles = useStyles();
   return <SafeAreaView edges={bottom ? ['top', 'left', 'right', 'bottom'] : ['top', 'left', 'right']} style={styles.safe}>
     <ScrollView style={styles.scroll} contentContainerStyle={[styles.content, contentStyle]} keyboardShouldPersistTaps="handled">
       {children}
@@ -22,6 +24,7 @@ export function Screen({ children, bottom = false, contentStyle }: { children: R
 }
 
 export function IconButton({ name, label, onPress }: { name: IconName; label: string; onPress?: () => void }) {
+  const styles = useStyles();
   return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !onPress }}
     disabled={!onPress} onPress={onPress} style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}>
     <Icon name={name} />
@@ -29,16 +32,21 @@ export function IconButton({ name, label, onPress }: { name: IconName; label: st
 }
 
 export function Month({ label }: { label: string }) {
+  const { ui } = useDesign();
+  const styles = useStyles();
   return <View style={styles.month} accessibilityLabel={`${label}, wybór miesiąca niedostępny`}>
     <Text style={ui.body}>{label}</Text><Icon name="chevron-down" size={18} />
   </View>;
 }
 
 export function ExampleNote({ text = 'Dane przykładowe' }: { text?: string }) {
+  const styles = useStyles();
   return <Text style={styles.example}>{text}</Text>;
 }
 
 export function Button({ label, onPress, icon, disabled }: { label: string; onPress: () => void; icon?: IconName; disabled?: boolean }) {
+  const { palette } = useDesign();
+  const styles = useStyles();
   return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
     {icon ? <Icon name={icon} color={palette.white} size={24} /> : null}
     <Text style={styles.buttonText}>{label}</Text>
@@ -46,6 +54,8 @@ export function Button({ label, onPress, icon, disabled }: { label: string; onPr
 }
 
 export function AddButton() {
+  const { palette } = useDesign();
+  const styles = useStyles();
   return <Pressable accessibilityRole="button" accessibilityLabel="Dodaj transakcję" onPress={() => router.push('/add-transaction')}
     style={({ pressed }) => [styles.fab, pressed && styles.pressed]}>
     <Icon name="add" size={34} color={palette.white} />
@@ -55,6 +65,8 @@ export function AddButton() {
 export function TransactionRow({ item, date = false, onPress }: {
   item: Transaction; date?: boolean; onPress?: () => void;
 }) {
+  const { palette, ui } = useDesign();
+  const styles = useStyles();
   return <Pressable disabled={!onPress} onPress={onPress} accessibilityRole={onPress ? 'button' : undefined}
     accessibilityLabel={`${item.description || item.category}, ${item.category}, ${item.type === 'income' ? 'przychód' : 'wydatek'} ${money(item.amountCents / 100)}, ${item.date}`}
     style={({ pressed }) => [styles.transaction, pressed && styles.pressed]}>
@@ -68,7 +80,7 @@ export function TransactionRow({ item, date = false, onPress }: {
   </Pressable>;
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles(({ palette }) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: palette.background },
   scroll: { flex: 1 },
   content: { flexGrow: 1, width: '100%', maxWidth: 560, alignSelf: 'center', paddingHorizontal: 24, paddingTop: 22, paddingBottom: 24 },
@@ -83,4 +95,4 @@ const styles = StyleSheet.create({
   transactionText: { flex: 1, minWidth: 120 },
   transactionTitle: { color: palette.text, fontWeight: '700', fontSize: 16, lineHeight: 22 },
   amount: { color: palette.text, fontWeight: '700', fontSize: 16 },
-});
+}));

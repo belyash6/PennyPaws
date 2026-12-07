@@ -5,7 +5,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, G } from 'react-native-svg';
 import { IconButton, Screen } from '@/components/penny/UI';
 import { money } from '@/components/penny/preview';
-import { palette, ui } from '@/constants/design';
+import { useDesign, themedStyles } from '@/constants/design';
 
 const categoryColors: Record<string, string> = {
   Jedzenie: '#F766A0', Transport: '#00A2A5', Rozrywka: '#B899D3', Zakupy: '#D99945',
@@ -13,6 +13,8 @@ const categoryColors: Record<string, string> = {
 };
 
 export default function StatisticsScreen() {
+  const { palette, ui } = useDesign();
+  const styles = useStyles();
   const { transactions } = useTransactions();
   const [month, setMonth] = useState(() => {
     const today = new Date();
@@ -80,7 +82,7 @@ export default function StatisticsScreen() {
     <Budget key={selectedMonth} month={selectedMonth} spent={expenseCents} />
   </Screen>;
 }
-const styles = StyleSheet.create({
+const useStyles = themedStyles(({ palette }) => StyleSheet.create({
   month: { marginTop: 8, marginBottom: 10 },
   summary: { paddingVertical: 18, flexWrap: 'wrap' },
   value: { fontSize: 18, fontWeight: '700', color: palette.text },
@@ -89,4 +91,4 @@ const styles = StyleSheet.create({
   legendRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   dot: { width: 13, height: 13, borderRadius: 5 },
   category: { flex: 1, color: palette.text, fontSize: 14, fontWeight: '600' },
-});
+}));

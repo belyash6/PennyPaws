@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, Text, TextInput, View, StyleSheet } from 'react-native';
 import { useTransactions } from '@/context/TransactionsContext';
-import { palette, ui } from '@/constants/design';
+import { useDesign, themedStyles } from '@/constants/design';
 import { Button } from './UI';
 import { money } from './preview';
 
@@ -10,6 +10,8 @@ export function monthKey(date: Date) {
 }
 
 export function Budget({ month, spent }: { month: string; spent: number }) {
+  const { ui } = useDesign();
+  const styles = useStyles();
   const { budgets, saveBudget } = useTransactions();
   const limit = budgets[month];
   const [draft, setDraft] = useState<string | null>(null);
@@ -67,9 +69,9 @@ export function Budget({ month, spent }: { month: string; spent: number }) {
   </View>;
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles(({ palette, ui }) => StyleSheet.create({
   action: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   section: { marginTop: 20, gap: 8 },
   amount: { fontSize: 32, color: palette.text, fontWeight: '700' },
   input: { ...ui.body, minHeight: 48, borderBottomWidth: 1, borderColor: palette.line },
-});
+}));

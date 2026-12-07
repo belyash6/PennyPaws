@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Icon, IconButton } from './UI';
 import { useTransactions } from '@/context/TransactionsContext';
-import { palette, ui } from '@/constants/design';
+import { useDesign, themedStyles } from '@/constants/design';
 import { monthKey } from './Budget';
 
 function monthName(value: string) {
@@ -10,6 +10,8 @@ function monthName(value: string) {
 }
 
 export function Option({ label, active, choose }: { label: string; active: boolean; choose: () => void }) {
+  const { palette, ui } = useDesign();
+  const styles = useStyles();
   return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: active }}
     style={styles.option} onPress={choose}>
     <Text style={ui.body}>{label}</Text>
@@ -18,6 +20,8 @@ export function Option({ label, active, choose }: { label: string; active: boole
 }
 
 export function MonthPicker({ month, setMonth }: { month: string; setMonth: (value: string) => void }) {
+  const { ui } = useDesign();
+  const styles = useStyles();
   const [open, setOpen] = useState(false);
   const { transactions, budgets } = useTransactions();
   const months = [...new Set([monthKey(new Date()), ...Object.keys(budgets), ...transactions.map(item => item.date.slice(0, 7))])].sort().reverse();
@@ -39,9 +43,9 @@ export function MonthPicker({ month, setMonth }: { month: string; setMonth: (val
   </>;
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles(({ palette }) => StyleSheet.create({
   option: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   filter: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8 },
   scrim: { flex: 1, backgroundColor: '#32142D55', alignItems: 'center', justifyContent: 'center', padding: 24 },
   dialog: { backgroundColor: palette.background, borderRadius: 20, padding: 24, width: '100%', maxWidth: 420 },
-});
+}));

@@ -6,7 +6,7 @@ import { router } from 'expo-router';
 import { Button, IconButton, Screen, TransactionRow } from '@/components/penny/UI';
 import { useTransactions } from '@/context/TransactionsContext';
 import { money, useTransactionPresentation } from '@/components/penny/preview';
-import { palette, ui } from '@/constants/design';
+import { useDesign, themedStyles } from '@/constants/design';
 
 function pennyMessage(spent: number, limit: number | undefined) {
   if (limit === undefined) return 'Ustaw limit na ten miesiąc, a pomogę Ci pilnować wydatków.';
@@ -19,6 +19,8 @@ function pennyMessage(spent: number, limit: number | undefined) {
 }
 
 export default function HomeScreen() {
+  const { ui } = useDesign();
+  const styles = useStyles();
   const { items } = useTransactionPresentation();
   const { budgets } = useTransactions();
   const current = monthKey(new Date());
@@ -29,7 +31,7 @@ export default function HomeScreen() {
   const monthItems = items.filter(item => item.date.startsWith(month));
   const recent = monthItems.slice(0, 3);
   return <Screen>
-    <View style={ui.row}><Text style={ui.title}>PennyPaws</Text><IconButton name="settings-outline" label="Ustawienia — wkrótce" /></View>
+    <View style={ui.row}><Text style={ui.title}>PennyPaws</Text><IconButton name="settings-outline" label="Ustawienia" onPress={() => router.push('/settings')} /></View>
     <View style={ui.divider}>
       <MonthPicker month={month} setMonth={setMonth} />
     </View>
@@ -48,11 +50,11 @@ export default function HomeScreen() {
     {recent.length === 0 && <Text style={ui.muted}>{month ? 'Brak transakcji w tym miesiącu.' : 'Brak transakcji.'}</Text>}
   </Screen>;
 }
-const styles = StyleSheet.create({
+const useStyles = themedStyles(({ palette }) => StyleSheet.create({
   pennyRow: { flexDirection: 'row', alignItems: 'center', gap: 20, marginVertical: 16 },
   penny: { width: 100, height: 100 },
   message: { flex: 1, color: palette.text, fontSize: 16, lineHeight: 23, borderLeftWidth: 1, borderLeftColor: palette.line, paddingLeft: 20 },
   section: { marginTop: 12 },
   all: { minHeight: 48, justifyContent: 'center' },
   link: { color: palette.primary, fontWeight: '600', fontSize: 16 },
-});
+}));

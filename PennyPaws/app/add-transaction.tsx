@@ -4,11 +4,13 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Icon, IconButton } from '@/components/penny/UI';
 import { type Transaction, TransactionType, useTransactions } from '@/context/TransactionsContext';
-import { palette, ui } from '@/constants/design';
+import { useDesign, themedStyles } from '@/constants/design';
 
 const categories = ['Jedzenie', 'Transport', 'Zakupy', 'Rachunki', 'Rozrywka', 'Zdrowie', 'Wynagrodzenie', 'Inne'];
 
 export default function AddTransactionScreen() {
+  const { ui } = useDesign();
+  const styles = useStyles();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { transactions } = useTransactions();
   const original = transactions.find(item => String(item.id) === id);
@@ -20,6 +22,8 @@ export default function AddTransactionScreen() {
 }
 
 function TransactionForm({ original }: { original?: Transaction }) {
+  const { palette, ui } = useDesign();
+  const styles = useStyles();
   const { addTransaction, updateTransaction } = useTransactions();
   const [type, setType] = useState<TransactionType>(original?.type ?? 'expense');
   const [amount, setAmount] = useState(() => original ? String(original.amountCents).padStart(3, '0').replace(/(\d{2})$/, ',$1') : '');
@@ -120,7 +124,7 @@ function TransactionForm({ original }: { original?: Transaction }) {
     </Modal>
   </SafeAreaView>;
 }
-const styles = StyleSheet.create({
+const useStyles = themedStyles(({ palette }) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: palette.background }, flex: { flex: 1 },
   content: { flexGrow: 1, width: '100%', maxWidth: 560, alignSelf: 'center', paddingHorizontal: 24, paddingTop: 22, paddingBottom: 28 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8, marginLeft: -12 },
@@ -142,4 +146,4 @@ const styles = StyleSheet.create({
   scrim: { flex: 1, backgroundColor: '#32142D55', justifyContent: 'flex-end', alignItems: 'center' },
   sheet: { backgroundColor: palette.background, padding: 24, paddingBottom: 36, borderTopLeftRadius: 24, borderTopRightRadius: 24, width: '100%', maxWidth: 560, maxHeight: '80%' },
   option: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 54, borderBottomWidth: 1, borderBottomColor: palette.line },
-});
+}));

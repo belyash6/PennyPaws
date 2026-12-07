@@ -5,9 +5,11 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 
 import { AddButton, Button, Icon, IconButton, Screen, TransactionRow } from '@/components/penny/UI';
 import { dateLabel, money, useTransactionPresentation } from '@/components/penny/preview';
 import { Transaction, useTransactions } from '@/context/TransactionsContext';
-import { palette, ui } from '@/constants/design';
+import { useDesign, themedStyles } from '@/constants/design';
 
 export default function TransactionsScreen() {
+  const { ui } = useDesign();
+  const styles = useStyles();
   const { items } = useTransactionPresentation();
   const { deleteTransaction } = useTransactions();
   const [selected, setSelected] = useState<Transaction | null>(null);
@@ -128,7 +130,7 @@ export default function TransactionsScreen() {
     </Modal>
   </>;
 }
-const styles = StyleSheet.create({
+const useStyles = themedStyles(({ palette, ui }) => StyleSheet.create({
   section: { ...ui.heading, marginTop: 16 },
   search: { backgroundColor: palette.subtle, borderRadius: 24, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, marginTop: 26, marginBottom: 10 },
   toolbar: { marginBottom: 14, flexWrap: 'wrap', gap: 4, paddingBottom: 8 },
@@ -139,4 +141,4 @@ const styles = StyleSheet.create({
   dialog: { backgroundColor: palette.background, borderRadius: 20, padding: 24, width: '100%', maxWidth: 420 },
   detail: { marginTop: 8, marginBottom: 24 },
   deleteAction: { minHeight: 48, marginTop: 12, alignItems: 'center', justifyContent: 'center' },
-});
+}));
