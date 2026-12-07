@@ -2,7 +2,7 @@ import { createContext, useContext } from 'react';
 import { StyleSheet } from 'react-native';
 
 export const lightPalette = {
-  background: '#fff7fe', text: '#32142D', secondary: '#685D68',
+  background: '#FFFAF7', text: '#32142D', secondary: '#685D68',
   primary: '#C1225C', income: '#00878B', line: '#E6DDDC',
   subtle: '#F5EFED', white: '#FFFFFF', pink: '#F766A0',
   lilac: '#DFC2F4', grey: '#DDD7D1',
